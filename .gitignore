@@ -1,0 +1,9 @@
+**/bin/
+**/obj/
+**/.pio/
+.vscode/
+.vs/
+dist/
+*.user
+*.suo
+.DS_Store
