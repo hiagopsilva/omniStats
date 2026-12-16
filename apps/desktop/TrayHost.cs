@@ -7,13 +7,34 @@ internal sealed class TrayHost : IDisposable {
     private readonly Thread thread;
     private readonly CancellationTokenSource cancellation;
     private volatile bool connected;
+    public string? PendingInstaller { get; private set; }
     public TrayHost(CancellationTokenSource cancellation, string? port) {
         this.cancellation = cancellation;
         thread = new Thread(() => {
             using var menu = new ContextMenuStrip();
             var state = new ToolStripMenuItem("Aguardando ESP32") { Enabled = false };
             menu.Items.Add(state);
-            menu.Items.Add("Encerrar OmniStats", null, (_, _) => cancellation.Cancel());
+            var version = new ToolStripMenuItem($"Versao {ReleaseUpdater.CurrentVersion}") { Enabled = false };
+            menu.Items.Add(version);
+            menu.Items.Add(new ToolStripSeparator());
+            var update = new ToolStripMenuItem("Verificar atualizacoes");
+            menu.Items.Add(update);
+            var exit = new ToolStripMenuItem("Encerrar OmniStats");
+            menu.Items.Add(exit);
+            exit.Click += (_, _) => cancellation.Cancel();
+            update.Click += async (_, _) => {
+                update.Enabled = false;
+                exit.Enabled = false;
+                try {
+                    var installer = await ReleaseUpdater.CheckAndDownloadAsync(label => update.Text = label, cancellation.Token);
+                    if (installer is not null) { PendingInstaller = installer; cancellation.Cancel(); }
+                } catch (OperationCanceledException) { }
+                  catch (Exception ex) {
+                    MessageBox.Show("Nao foi possivel atualizar: " + ex.Message, "OmniStats", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                } finally {
+                    update.Text = "Verificar atualizacoes"; update.Enabled = true; exit.Enabled = true;
+                }
+            };
             using var iconStream = typeof(TrayHost).Assembly.GetManifestResourceStream("OmniStats.AppIcon");
             using var appIcon = iconStream is null ? (Icon)SystemIcons.Application.Clone() : new Icon(iconStream, SystemInformation.SmallIconSize);
             using var icon = new NotifyIcon {

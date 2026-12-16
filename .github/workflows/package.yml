@@ -4,6 +4,8 @@ on:
     branches: [main]
     paths:
       - 'installer/**'
+      - 'apps/desktop/**'
+      - 'firmware/**'
       - '.github/workflows/package.yml'
   workflow_dispatch:
 permissions:
@@ -23,7 +25,7 @@ jobs:
         with:
           python-version: '3.11'
       - name: Build desktop
-        run: dotnet publish apps/desktop -c Release -r win-x64 --self-contained true -p:OutputType=WinExe -o dist/desktop
+        run: dotnet publish apps/desktop -c Release -r win-x64 --self-contained true -p:OutputType=WinExe -p:Version=0.3.0-preview.$env:GITHUB_RUN_NUMBER -o dist/desktop
       - name: Build firmware
         run: |
           python -m pip install platformio esptool==5.4.0
@@ -55,7 +57,7 @@ jobs:
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' } }
-          & $iscc installer/OmniStats.iss
+          & $iscc "/DAppVersion=0.3.0-preview.$env:GITHUB_RUN_NUMBER" installer/OmniStats.iss
           if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
           (Get-FileHash dist/setup/OmniStats-Setup.exe -Algorithm SHA256).Hash.ToLower() + '  OmniStats-Setup.exe' | Set-Content dist/setup/OmniStats-Setup.sha256
       - uses: actions/upload-artifact@v4
@@ -68,5 +70,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $tag = 'v0.3.0-preview.' + $env:GITHUB_RUN_NUMBER
-          gh release create $tag dist/setup/OmniStats-Setup.exe dist/setup/OmniStats-Setup.sha256 --target $env:GITHUB_SHA --title "OmniStats $tag" --prerelease --notes "Preview Windows x64. Unsigned installer; physical installation and flashing still require validation. Close existing OmniStats/Arduino serial monitor. Select your ESP32 COM port; flashing is optional and overwrites firmware. USB driver is not bundled. No automatic release updater yet."
+          gh release create $tag dist/setup/OmniStats-Setup.exe dist/setup/OmniStats-Setup.sha256 --target $env:GITHUB_SHA --title "OmniStats $tag" --prerelease --notes "Preview Windows x64. Unsigned installer; physical installation and flashing still require validation. Close existing OmniStats/Arduino serial monitor. Select your ESP32 COM port; flashing is optional and overwrites firmware. USB driver is not bundled. Tray update checker supports manual download and verified installer launch."
           if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }

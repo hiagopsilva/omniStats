@@ -1,4 +1,6 @@
-#define AppVersion "0.3.0-preview.2"
+#ifndef AppVersion
+  #define AppVersion "0.3.0-preview.3"
+#endif
 [Setup]
 AppId=OmniStats.Desktop
 AppName=OmniStats
@@ -19,6 +21,7 @@ WizardStyle=modern
 SetupIconFile=..\apps\desktop\Assets\OmniStats.ico
 CloseApplications=yes
 RestartApplications=no
+UsePreviousTasks=no
 AppMutex=Local\OmniStats.Desktop
 UninstallDisplayIcon={app}\OmniStats.exe
 

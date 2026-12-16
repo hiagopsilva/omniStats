@@ -74,4 +74,17 @@ try {
         }
         await Task.Delay(1000, cancel.Token);
     }
-} catch (OperationCanceledException) {} finally { cancel.Cancel(); await weatherTask; serial?.Dispose(); }
+ } catch (OperationCanceledException) {} finally {
+    cancel.Cancel();
+    await weatherTask;
+    if (tray?.PendingInstaller is not null && serial?.IsOpen == true) {
+        try { serial.WriteLine("{\"version\":1,\"status\":\"updating\"}"); } catch (Exception) { }
+    }
+    serial?.Dispose();
+}
+if (tray?.PendingInstaller is string installer) {
+    tray.Dispose();
+    instance?.Dispose();
+    try { ReleaseUpdater.Launch(installer); }
+    catch (Exception ex) { System.Windows.Forms.MessageBox.Show("Instalador salvo em " + installer + "\n" + ex.Message, "OmniStats"); }
+}
