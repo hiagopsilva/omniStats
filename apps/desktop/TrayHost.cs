@@ -14,8 +14,10 @@ internal sealed class TrayHost : IDisposable {
             var state = new ToolStripMenuItem("Aguardando ESP32") { Enabled = false };
             menu.Items.Add(state);
             menu.Items.Add("Encerrar OmniStats", null, (_, _) => cancellation.Cancel());
+            using var iconStream = typeof(TrayHost).Assembly.GetManifestResourceStream("OmniStats.AppIcon");
+            using var appIcon = iconStream is null ? (Icon)SystemIcons.Application.Clone() : new Icon(iconStream, SystemInformation.SmallIconSize);
             using var icon = new NotifyIcon {
-                Icon = SystemIcons.Application, Text = "OmniStats", ContextMenuStrip = menu, Visible = true
+                Icon = appIcon, Text = "OmniStats", ContextMenuStrip = menu, Visible = true
             };
             using var timer = new System.Windows.Forms.Timer { Interval = 500 };
             timer.Tick += (_, _) => {

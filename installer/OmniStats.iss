@@ -1,4 +1,4 @@
-#define AppVersion "0.3.0-preview.1"
+#define AppVersion "0.3.0-preview.2"
 [Setup]
 AppId=OmniStats.Desktop
 AppName=OmniStats
@@ -16,6 +16,7 @@ OutputBaseFilename=OmniStats-Setup
 Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\apps\desktop\Assets\OmniStats.ico
 CloseApplications=yes
 RestartApplications=no
 AppMutex=Local\OmniStats.Desktop
