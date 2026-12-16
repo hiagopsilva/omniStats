@@ -9,7 +9,7 @@
 Monitor de hardware em tempo real e estação de relógio e clima de mesa, construídos com ESP32 e dois displays OLED.
 
 ![Windows](https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4)
-![.NET](https://img.shields.io/badge/.NET-8-512BD4)
+![.NET](https://img.shields.io/badge/.NET-10-512BD4)
 ![ESP32](https://img.shields.io/badge/ESP32-Arduino-E7352C)
 ![Status](https://img.shields.io/badge/status-MVP%20v0.2-blue)
 
@@ -69,7 +69,7 @@ flowchart LR
 
 | Camada | Tecnologia |
 | --- | --- |
-| Aplicativo desktop | C#, .NET 8, System.IO.Ports |
+| Aplicativo desktop | C#, .NET 10, System.IO.Ports |
 | Métricas | Win32, WMI, DXGI e D3DKMT |
 | Firmware | C++, Arduino Framework, ESP32 |
 | Displays | Adafruit SSD1306 e Adafruit GFX |
@@ -101,6 +101,11 @@ Desconecte o USB antes de modificar a fiação. Confirme a tensão aceita pelos 
 
 ## Instalação
 
+### Instalador Windows (prévia)
+
+Consulte [Releases](https://github.com/hiagopsilva/omniStats/releases) para o OmniStats-Setup.exe quando a compilação estiver disponível. O instalador x64 inclui o runtime .NET, permite configurar a porta COM, iniciar com Windows e opcionalmente gravar o firmware no ESP32 clássico de 4 MB. Feche o Arduino IDE/Monitor Serial e o OmniStats anterior. A gravação substitui o firmware existente; confirme a placa e a porta antes de prosseguir. Não é necessário instalar Arduino IDE, Python ou .NET SDK para usar o instalador. Se a porta não aparecer, instale o driver USB-serial oficial (CH340/CP210x), via Windows Update ou fabricante. O instalador não inclui drivers nem atualizador automático de releases nesta prévia. A instalação é por usuário e não requer elevação por padrão.
+
+
 ### 1. Clonar o projeto
 
 ```bash
@@ -126,7 +131,7 @@ pio run -d firmware/esp32 -t upload
 
 ### 3. Executar no Windows
 
-Instale o [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0). Na raiz do repositório:
+Instale o [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0). Na raiz do repositório:
 
 ```powershell
 # Listar portas e adaptadores de vídeo
@@ -198,7 +203,7 @@ A disponibilidade dos sensores varia conforme a GPU, o driver e o Windows. Métr
 - [x] Comunicação serial com ESP32
 - [x] Interface para dois OLEDs
 - [x] Relógio e previsão do tempo
-- [ ] Executável distribuível e inicialização automática
+- [ ] Validar instalador Windows, inicialização automática e atualização de firmware em hardware real
 - [ ] Suporte a displays maiores e personalização de layout
 - [ ] Case compacta
 - [ ] Painel de alertas e notificações

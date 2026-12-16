@@ -1,0 +1,72 @@
+name: Package Windows installer
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'installer/**'
+      - '.github/workflows/package.yml'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: omnistats-installer
+  cancel-in-progress: false
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Build desktop
+        run: dotnet publish apps/desktop -c Release -r win-x64 --self-contained true -p:OutputType=WinExe -o dist/desktop
+      - name: Build firmware
+        run: |
+          python -m pip install platformio esptool==5.4.0
+          pio run -d firmware/esp32
+          if ($LASTEXITCODE -ne 0) { throw 'Firmware build failed' }
+          New-Item -ItemType Directory -Force dist/flash | Out-Null
+          $b = 'firmware/esp32/.pio/build/esp32dev'
+          $boot = Join-Path $HOME '.platformio/packages/framework-arduinoespressif32/tools/partitions/boot_app0.bin'
+          python -m esptool --chip esp32 merge-bin -o dist/flash/omnistats-full.bin --flash-mode dio --flash-size 4MB --flash-freq 40m 0x1000 "$b/bootloader.bin" 0x8000 "$b/partitions.bin" 0xe000 "$boot" 0x10000 "$b/firmware.bin"
+          if ($LASTEXITCODE -ne 0) { throw 'Firmware packaging failed' }
+      - name: Bundle official esptool
+        run: |
+          $release = Invoke-RestMethod 'https://api.github.com/repos/espressif/esptool/releases/tags/v5.4.0'
+          $asset = $release.assets | Where-Object { $_.name -eq 'esptool-v5.4.0-windows-amd64.zip' } | Select-Object -First 1
+          if (-not $asset) { throw 'Official esptool asset not found' }
+          Invoke-WebRequest $asset.browser_download_url -OutFile esptool.zip
+          if ($asset.digest -and $asset.digest.StartsWith('sha256:')) {
+            if ((Get-FileHash esptool.zip).Hash.ToLower() -ne $asset.digest.Substring(7)) { throw 'esptool checksum mismatch' }
+          }
+          Expand-Archive esptool.zip -DestinationPath esp-dist -Force
+          $exe = Get-ChildItem esp-dist -Recurse -Filter esptool.exe | Select-Object -First 1
+          if (-not $exe) { throw 'esptool.exe not found' }
+          Copy-Item (Join-Path $exe.DirectoryName '*') dist/flash -Recurse -Force
+          & dist/flash/esptool.exe version
+          if ($LASTEXITCODE -ne 0) { throw 'esptool self test failed' }
+          Invoke-WebRequest 'https://raw.githubusercontent.com/espressif/esptool/v5.4.0/LICENSE' -OutFile dist/flash/esptool-LICENSE.txt
+          Set-Content dist/flash/esptool-SOURCE.txt 'Source: https://github.com/espressif/esptool/tree/v5.4.0 ; official release: https://github.com/espressif/esptool/releases/tag/v5.4.0'
+      - name: Compile installer
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress; if ($LASTEXITCODE -ne 0) { throw 'Inno Setup install failed' } }
+          & $iscc installer/OmniStats.iss
+          if ($LASTEXITCODE -ne 0) { throw 'Installer build failed' }
+          (Get-FileHash dist/setup/OmniStats-Setup.exe -Algorithm SHA256).Hash.ToLower() + '  OmniStats-Setup.exe' | Set-Content dist/setup/OmniStats-Setup.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OmniStats-Setup
+          path: dist/setup/*
+          if-no-files-found: error
+      - name: Publish preview release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v0.3.0-preview.' + $env:GITHUB_RUN_NUMBER
+          gh release create $tag dist/setup/OmniStats-Setup.exe dist/setup/OmniStats-Setup.sha256 --target $env:GITHUB_SHA --title "OmniStats $tag" --prerelease --notes "Preview Windows x64. Unsigned installer; physical installation and flashing still require validation. Close existing OmniStats/Arduino serial monitor. Select your ESP32 COM port; flashing is optional and overwrites firmware. USB driver is not bundled. No automatic release updater yet."
+          if ($LASTEXITCODE -ne 0) { throw 'Release publication failed' }
