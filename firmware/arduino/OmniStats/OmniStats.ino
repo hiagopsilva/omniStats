@@ -12,7 +12,44 @@ JsonDocument metrics;
 char packet[512];
 size_t length=0;
 bool dropping=false, connected=false, clockOk=false, hardwareOk=false;
-unsigned long lastPacket=0;
+unsigned long lastPacket=0, bootStarted=0;
+bool booting=true, updating=false, updateShown=false;
+constexpr unsigned long BOOT_MS=2000, TIMEOUT_MS=5000;
+// 56 x 32, MSB first; derived from docs/assets/logo.png.
+const uint8_t PROGMEM bootLogo[] = {
+  0x00, 0x1f, 0xff, 0xff, 0xff, 0xf0, 0x00,
+  0x00, 0x7f, 0xff, 0xff, 0xff, 0xfc, 0x00,
+  0x00, 0xf0, 0x00, 0x00, 0x00, 0x1e, 0x00,
+  0x00, 0xc0, 0x00, 0x00, 0x00, 0x06, 0x00,
+  0x01, 0xc0, 0x00, 0x00, 0x7c, 0x07, 0x00,
+  0x01, 0x80, 0x00, 0x00, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0x00, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0x00, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0x00, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x7c, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0xfe, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0xfe, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0xfe, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0xfe, 0xfe, 0xfe, 0x03, 0x00,
+  0x01, 0x80, 0x7c, 0x7c, 0x7e, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0x00, 0x00, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0xc0, 0x00, 0x03, 0x00,
+  0x01, 0x80, 0x01, 0xc1, 0x00, 0x03, 0x00,
+  0x01, 0x80, 0x03, 0x63, 0x00, 0x03, 0x00,
+  0x01, 0x83, 0xff, 0x27, 0xff, 0x83, 0x00,
+  0x01, 0x87, 0xfe, 0x34, 0xff, 0xc3, 0x00,
+  0x01, 0x80, 0x00, 0x1c, 0x00, 0x03, 0x00,
+  0x01, 0x80, 0x00, 0x18, 0x00, 0x03, 0x00,
+  0x01, 0xc0, 0x00, 0x00, 0x00, 0x07, 0x00,
+  0x00, 0xe0, 0x00, 0x00, 0x00, 0x0e, 0x00,
+  0x00, 0x7f, 0xff, 0xff, 0xff, 0xfc, 0x00,
+  0x00, 0x3f, 0xff, 0xff, 0xff, 0xf8, 0x00,
+  0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+  0x00, 0x07, 0xe0, 0x00, 0x0f, 0xc0, 0x00,
+  0x00, 0x07, 0xe0, 0x00, 0x0f, 0xc0, 0x00
+};
 
 String number(const char* key, int decimals=0) {
   return metrics[key].isNull() ? String("--") : String(metrics[key].as<float>(),decimals);
@@ -25,6 +62,25 @@ void prepare(Adafruit_SSD1306 &d) {
 }
 void waiting(Adafruit_SSD1306 &d) {
   prepare(d); text(d,35,18,"OmniStats"); text(d,25,35,"Aguardando PC"); d.display();
+}
+void splash(Adafruit_SSD1306 &d) {
+  prepare(d);
+  d.drawBitmap(36,16,bootLogo,56,32,SSD1306_WHITE);
+  d.display();
+}
+void updateScreen(Adafruit_SSD1306 &d) {
+  prepare(d);
+  d.drawBitmap(36,16,bootLogo,56,32,SSD1306_WHITE);
+  text(d,22,55,"Atualizando...");
+  d.display();
+}
+void showWaiting() {
+  if(clockOk) waiting(clockOled);
+  if(hardwareOk) waiting(hardwareOled);
+}
+void showUpdate() {
+  if(clockOk) updateScreen(clockOled);
+  if(hardwareOk) updateScreen(hardwareOled);
 }
 const char* condition(int code) {
   if(code==0) return "Limpo";
@@ -81,7 +137,9 @@ void setup() {
   Serial.begin(115200);
   Wire.begin(21,22,100000); secondBus.begin(18,19,100000);
   clockOk=initOled(Wire,clockOled); hardwareOk=initOled(secondBus,hardwareOled);
-  if(clockOk) waiting(clockOled); if(hardwareOk) waiting(hardwareOled);
+  if(clockOk) splash(clockOled);
+  if(hardwareOk) splash(hardwareOled);
+  bootStarted=millis();
 }
 void loop() {
   while(Serial.available()) {
@@ -90,7 +148,21 @@ void loop() {
       if(!dropping && length) {
         packet[length]='\0'; JsonDocument incoming;
         if(!deserializeJson(incoming,packet) && incoming["version"].as<int>()==1) {
-          metrics=std::move(incoming); connected=true; lastPacket=millis(); renderClock(); renderHardware();
+          const char* status=incoming["status"] | "";
+          bool isUpdate=strcmp(status,"updating")==0;
+          if(isUpdate || (incoming["time"].is<const char*>() && incoming["date"].is<const char*>())) {
+            lastPacket=millis(); connected=true;
+            updating=isUpdate;
+            if(!isUpdate) metrics=std::move(incoming);
+            if(!booting) {
+              if(updating) {
+                if(!updateShown) showUpdate();
+                updateShown=true;
+              } else {
+                updateShown=false; renderClock(); renderHardware();
+              }
+            }
+          }
         }
       }
       length=0; dropping=false;
@@ -98,8 +170,15 @@ void loop() {
       if(length<sizeof(packet)-1) packet[length++]=c; else dropping=true;
     }
   }
-  if(connected && millis()-lastPacket>5000UL) {
-    connected=false; if(clockOk) waiting(clockOled); if(hardwareOk) waiting(hardwareOled);
+  if(connected && millis()-lastPacket>TIMEOUT_MS) {
+    connected=false; updating=false; updateShown=false;
+    if(!booting) showWaiting();
+  }
+  if(booting && millis()-bootStarted>=BOOT_MS) {
+    booting=false;
+    if(!connected) showWaiting();
+    else if(updating) { showUpdate(); updateShown=true; }
+    else { renderClock(); renderHardware(); }
   }
   delay(10);
 }

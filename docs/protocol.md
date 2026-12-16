@@ -18,3 +18,13 @@ Exemplo ilustrativo:
 - weatherCode: código WMO, ou null.
 
 A amostragem é feita com aproximadamente um segundo de intervalo, mais o tempo de coleta. O ESP32 redesenha a cada quadro válido; dados não são fabricados quando indisponíveis. O clima é atualizado a cada 30 minutos em condições normais.
+
+## Aviso de atualização do software
+
+Quadro opcional de controle, enviado exclusivamente durante uma atualização explícita do aplicativo Windows:
+
+```json
+{"version":1,"status":"updating"}
+```
+
+O firmware exibe a logo e "Atualizando..." nos dois OLEDs. O emissor repete o quadro a cada segundo durante a atualização. O próximo quadro válido de métricas restaura os painéis; cinco segundos sem quadros válidos restauram "Aguardando PC". A atualização periódica de métricas e clima não ativa esse estado. A logo de boot é exibida por dois segundos, sem bloquear a recepção serial. Não é possível garantir a exibição desse aviso enquanto o próprio ESP32 está em modo de gravação.

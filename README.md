@@ -52,6 +52,7 @@ RAM: 17.2/31.9G
 - Relógio e data sincronizados com o computador.
 - Temperatura atual, condição climática e máxima/mínima do dia via Open-Meteo.
 - Dois displays I2C independentes, inclusive com endereços iguais.
+- Logo de inicialização por dois segundos e aviso de atualização de software nos dois OLEDs.
 - Detecção de perda de comunicação e reconexão serial no aplicativo.
 - Sem captura de FPS, overlays, injeção de código em jogos ou drivers próprios de monitoramento.
 
@@ -146,6 +147,16 @@ dotnet run --project apps/desktop -- --port COM9 --gpu 0 --lat -23.55 --lon -46.
 ```
 
 A localização padrão é São Paulo; use coordenadas decimais com ponto. O programa precisa de internet apenas para consultar o clima. A porta serial deve estar livre. Use Ctrl+C para encerrar.
+
+### Atualização manual do software
+
+Para uma cópia clonada via Git, encerre o aplicativo desktop e feche o Monitor Serial antes de executar na raiz:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts/update.ps1 -Port COM9
+```
+
+O script verifica se existe uma versão nova no repositório, exige uma árvore de trabalho limpa e atualiza somente por fast-forward. Durante a aplicação da atualização e compilação do desktop, os OLEDs mostram **Atualizando...**. Depois, reinicie o aplicativo normalmente. O script não grava firmware nem instala drivers; não é um atualizador automático de releases. O aviso requer o firmware compatível já gravado. Na ausência de comunicação, permanece **Aguardando PC**.
 
 ## Estrutura do projeto
 
