@@ -14,11 +14,18 @@ internal sealed class TrayHost : IDisposable {
             using var menu = new ContextMenuStrip();
             var state = new ToolStripMenuItem("Aguardando ESP32") { Enabled = false };
             menu.Items.Add(state);
-            var version = new ToolStripMenuItem($"Versao {ReleaseUpdater.CurrentVersion}") { Enabled = false };
+            var version = new ToolStripMenuItem($"Versão {ReleaseUpdater.CurrentVersion}") { Enabled = false };
             menu.Items.Add(version);
             menu.Items.Add(new ToolStripSeparator());
-            var update = new ToolStripMenuItem("Verificar atualizacoes");
+            var update = new ToolStripMenuItem("Verificar atualizações");
             menu.Items.Add(update);
+            menu.Items.Add("Abrir pagina do projeto", null, (_, _) => {
+                try {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("https://github.com/hiagopsilva/omniStats") { UseShellExecute = true });
+                } catch (Exception ex) {
+                    MessageBox.Show("Nao foi possivel abrir o navegador: " + ex.Message, "OmniStats", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+            });
             var exit = new ToolStripMenuItem("Encerrar OmniStats");
             menu.Items.Add(exit);
             exit.Click += (_, _) => cancellation.Cancel();
@@ -32,7 +39,7 @@ internal sealed class TrayHost : IDisposable {
                   catch (Exception ex) {
                     MessageBox.Show("Nao foi possivel atualizar: " + ex.Message, "OmniStats", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 } finally {
-                    update.Text = "Verificar atualizacoes"; update.Enabled = true; exit.Enabled = true;
+                    update.Text = "Verificar atualizações"; update.Enabled = true; exit.Enabled = true;
                 }
             };
             using var iconStream = typeof(TrayHost).Assembly.GetManifestResourceStream("OmniStats.AppIcon");
