@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/assets/logo.png" alt="OmniStats — ícone de monitor com gráfico" width="256" height="128" />
+
 # OmniStats
 
 **Your PC stats, at a glance.**
